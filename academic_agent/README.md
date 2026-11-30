@@ -59,3 +59,16 @@ The old `app.py` file is retained as legacy source only; it is not used by the R
 ## Deploy to Render
 
 The root `render.yaml` Blueprint creates the Node web app and Python AI service. Set `MONGODB_URI` and `GROQ_API_KEY` when prompted by Render; the Blueprint generates the JWT and service-to-service secrets. Configure MongoDB Atlas network access to allow connections from the deployed services before testing registration or chat.
+
+## Deploy to Vercel
+
+The repository-root `vercel.json` deploys the Vite frontend, Express API, and FastAPI AI service together. Create or import the Vercel project from the repository root so all three services and their shared routing are included.
+
+Configure these environment variables in the Vercel project settings:
+
+- `MONGODB_URI`: a rotated MongoDB connection string.
+- `JWT_SECRET` and `AI_SERVICE_TOKEN`: different random values, each at least 32 characters. The same `AI_SERVICE_TOKEN` must be available to both backend services.
+- `GROQ_API_KEY`: the API key for the configured Groq provider.
+- `MONGODB_DATABASE=academic_ai` is optional.
+
+The AI service writes temporary per-user memory and generated files under `/tmp`; Vercel does not guarantee that this data persists between function instances. MongoDB-backed accounts and conversations remain persistent.

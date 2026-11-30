@@ -15,6 +15,7 @@ const User = require("./models/User");
 const Conversation = require("./models/Conversation");
 
 const app = express();
+let databaseConnection;
 const port = Number(process.env.PORT || 4000);
 const cookieName = "scholar_session";
 const isProduction = process.env.NODE_ENV === "production";
@@ -128,6 +129,7 @@ const requireAuth = asyncRoute(async (req, res, next) => {
 });
 
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+app.use("/api", ensureDatabaseConnection);
 
 app.post(
   "/api/auth/register",
@@ -404,19 +406,49 @@ app.use((err, _req, res, _next) => {
 });
 
 async function start() {
+  await connectToDatabase();
+  app.listen(port, host, () => console.log(`Scholar API listening on http://${host}:${port}`));
+}
+
+async function ensureDatabaseConnection(_req, _res, next) {
+  try {
+    await connectToDatabase();
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function connectToDatabase() {
   const required = ["MONGODB_URI", "JWT_SECRET", "AI_SERVICE_TOKEN"];
   const missing = required.filter((key) => !process.env[key]);
   if (missing.length) {
-    throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+    const error = new Error(`Missing required environment variables: ${missing.join(", ")}`);
+    error.status = 503;
+    throw error;
   }
   if (process.env.JWT_SECRET.length < 32 || process.env.AI_SERVICE_TOKEN.length < 32) {
-    throw new Error("JWT_SECRET and AI_SERVICE_TOKEN must each be at least 32 characters.");
+    const error = new Error("JWT_SECRET and AI_SERVICE_TOKEN must each be at least 32 characters.");
+    error.status = 503;
+    throw error;
   }
   validateMongoUri(process.env.MONGODB_URI);
-  await mongoose.connect(process.env.MONGODB_URI, {
-    dbName: process.env.MONGODB_DATABASE || "academic_ai",
-  });
-  app.listen(port, host, () => console.log(`Scholar API listening on http://${host}:${port}`));
+  if (mongoose.connection.readyState === 1) return;
+  if (
+    !databaseConnection ||
+    mongoose.connection.readyState === 0 ||
+    mongoose.connection.readyState === 3
+  ) {
+    databaseConnection = mongoose
+      .connect(process.env.MONGODB_URI, {
+        dbName: process.env.MONGODB_DATABASE || "academic_ai",
+      })
+      .catch((error) => {
+        databaseConnection = undefined;
+        throw error;
+      });
+  }
+  await databaseConnection;
 }
 
 function validateMongoUri(uri) {
