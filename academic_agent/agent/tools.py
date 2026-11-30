@@ -367,10 +367,35 @@ def build_tools(llm, kb, memory, outdir=None) -> dict[str, Tool]:
 
     def summarize_text(text=None, document=None, style="bullets", max_words=150) -> ToolResult:
         if document and not text:
-            chunks = kb.chunks_of(str(document))
+            doc_name = str(document)
+            chunks = kb.chunks_of(doc_name)
+            # Fuzzy match: if exact name fails, try case-insensitive substring match
+            if not chunks:
+                available = kb.sources()
+                needle = doc_name.lower().replace(" ", "").replace("_", "").replace("-", "")
+                for src in available:
+                    haystack = src.lower().replace(" ", "").replace("_", "").replace("-", "")
+                    if needle in haystack or haystack in needle:
+                        chunks = kb.chunks_of(src)
+                        break
             if not chunks:
                 return err(f"Document '{document}' not found. Available: {', '.join(kb.sources()) or 'none'}.")
-            text = "\n\n".join(c.text for c in chunks)
+            # Smart sampling for large documents: take beginning, middle, and end
+            # to get a representative view without overwhelming the LLM
+            full_text = "\n\n".join(c.text for c in chunks)
+            if len(full_text) > 15000:
+                n = len(chunks)
+                # Take first ~30%, middle ~20%, last ~30% of chunks
+                head_end = max(1, n * 3 // 10)
+                mid_start = max(head_end, n * 4 // 10)
+                mid_end = min(n, n * 6 // 10)
+                tail_start = max(mid_end, n * 7 // 10)
+                sampled = chunks[:head_end] + chunks[mid_start:mid_end] + chunks[tail_start:]
+                text = "\n\n".join(c.text for c in sampled)
+                # Final cap to keep within LLM limits
+                text = text[:15000]
+            else:
+                text = full_text
         if isinstance(text, (list, dict)):
             text = json.dumps(text, ensure_ascii=False)
         text = str(text or "").strip()
@@ -379,8 +404,12 @@ def build_tools(llm, kb, memory, outdir=None) -> dict[str, Tool]:
         mw = min(400, max(30, int(max_words)))
         if len(text) <= 6000:                                     # single pass
             return ToolResult(llm.complete(prompts.SUMMARY_SYSTEM, prompts.summary_user(text, style, mw)))
-        parts = [text[i:i + 5000] for i in range(0, min(len(text), 40000), 5000)]   # map-reduce for long text
-        partial = [llm.complete(prompts.SUMMARY_SYSTEM, prompts.summary_user(p, "key points", 80)) for p in parts]
+        # Map-reduce for long text — max 3 parts to stay within rate limits
+        parts = [text[i:i + 5000] for i in range(0, min(len(text), 15000), 5000)]
+        partial = []
+        for p in parts:
+            partial.append(llm.complete(prompts.SUMMARY_SYSTEM, prompts.summary_user(p, "key points", 80)))
+            time.sleep(1)  # small delay to avoid per-minute rate limits
         return ToolResult(llm.complete(prompts.SUMMARY_SYSTEM,
                                        prompts.summary_user("\n".join(partial), style, mw)))
 

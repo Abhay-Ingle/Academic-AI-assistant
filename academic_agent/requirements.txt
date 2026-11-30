@@ -1,5 +1,6 @@
-# Core
-streamlit>=1.35
+# AI service
+fastapi>=0.110
+uvicorn[standard]>=0.29
 python-dotenv>=1.0
 requests>=2.31
 pypdf>=4.0

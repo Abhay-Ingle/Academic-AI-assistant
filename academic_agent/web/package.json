@@ -1,0 +1,17 @@
+{
+  "name": "scholar-web",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n ai,api,web \"npm:dev:ai\" \"npm:dev --workspace=server\" \"npm:dev --workspace=client\"",
+    "dev:ai": "node run-ai.js",
+    "build": "npm run build --workspace=client",
+    "start": "npm run start --workspace=server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -7,3 +7,8 @@ data/memory.json
 outputs/*
 !outputs/.gitkeep
 .venv/
+venv/
+web/node_modules/
+web/client/node_modules/
+web/client/dist/
+data/users/

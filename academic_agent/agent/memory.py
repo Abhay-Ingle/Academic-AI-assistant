@@ -27,7 +27,9 @@ class Memory:
         os.replace(tmp, self.path)
 
     # profile ---------------------------------------------------------------
-    def set_profile(self, **kwargs):
+    def set_profile(self, replace: bool = False, **kwargs):
+        if replace:
+            self.data["profile"] = {}
         self.data["profile"].update({k: v for k, v in kwargs.items() if v not in (None, "")})
         self._save()
 

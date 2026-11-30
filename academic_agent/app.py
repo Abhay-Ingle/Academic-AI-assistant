@@ -760,7 +760,7 @@ if prompt:
         with st.status("🤔 Scholar is thinking…", expanded=True) as status_box:
             while True:
                 try:
-                    msg_type, payload = q.get(timeout=120)
+                    msg_type, payload = q.get(timeout=180)
                 except queue.Empty:
                     status_box.update(label="⏱️ Timed out — please try again", state="error")
                     break

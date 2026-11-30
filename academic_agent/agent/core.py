@@ -11,9 +11,11 @@ from .tools import Tool, ToolResult
 
 # Keywords that strongly suggest a tool is needed — skip fast-path if present
 _TOOL_KEYWORDS = re.compile(
-    r"\b(plan|quiz|search|arxiv|paper|wikipedia|summaris|summaris|summarize|summarize|"
-    r"cgpa|gpa|grade|credit|deadline|calendar|ics|note|upload|pdf|docx|study|schedule|"
-    r"exam|topic|explain|find|look up|calculate|create|make|generate|add|save|show me)\b",
+    r"\b(plan|quiz|search|arxiv|paper|wikipedia|summaris|summarise|summarize|summary|"
+    r"cgpa|gpa|grade|credit|deadline|calendar|ics|notes?|upload|pdf|docx|study|schedule|"
+    r"exam|topic|explain|find|look up|calculate|create|make|generate|add|save|show me|"
+    r"report|document|knowledge|file|content|read|retrieve|describe|list|uploaded|"
+    r"what.?s in|tell me about|key points|overview|highlights|review)\b",
     re.I,
 )
 
@@ -81,7 +83,13 @@ class AcademicAgent:
             if items:
                 deadlines = "; ".join(f"{d['title']} on {d['due_date']}" for d in items[:5])
         profile = self.memory.profile_text() if self.memory else "not provided"
-        return prompts.SYSTEM_PROMPT.format(today=today().isoformat(), profile=profile, deadlines=deadlines)
+        base = prompts.SYSTEM_PROMPT.format(today=today().isoformat(), profile=profile, deadlines=deadlines)
+        # Tell the LLM which documents are already indexed
+        if self.kb:
+            srcs = self.kb.sources()
+            if srcs:
+                base += f"\nINDEXED DOCUMENTS IN KNOWLEDGE BASE: {', '.join(srcs)}\n"
+        return base
 
     def _history_text(self) -> str:
         turns = self.history[-config.HISTORY_TURNS:]
@@ -105,6 +113,11 @@ class AcademicAgent:
     def _plan(self, message: str, failure_note: str = "") -> dict:
         system = prompts.PLANNER_PROMPT.format(tools=self._tools_spec())
         user = f"Conversation so far:\n{self._history_text()}\n\nToday: {today().isoformat()}\nRequest: {message}"
+        # Give the planner the list of indexed docs so it can match document references
+        if self.kb:
+            srcs = self.kb.sources()
+            if srcs:
+                user += f"\n\nDocuments currently in the knowledge base: {', '.join(srcs)}"
         if failure_note:
             user += f"\n\nThe previous plan hit problems: {failure_note}\nProduce an alternative plan."
         try:

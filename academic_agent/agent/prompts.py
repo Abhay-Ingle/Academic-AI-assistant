@@ -37,6 +37,7 @@ Reply with ONE JSON object only:
 RULES
 - Greetings, thanks, or simple explanations you can give from general knowledge -> needs_tools=false, plan=[].
 - Questions about the student's own course material -> start with search_notes.
+- If the student mentions a document, report, file, notes, uploaded content, or the knowledge base -> needs_tools=true. Use search_notes to find content, or summarize_text with the document name to summarize it.
 - Use the fewest steps possible (max 6). Order steps so that later steps can use earlier results.
 - Never plan a tool that is not in the list. Calendar/notes files are only created if the student asks for them.
 
@@ -52,6 +53,12 @@ Request: "Find recent papers on retrieval-augmented generation and summarise the
 
 Request: "What is round robin scheduling in my notes?"
 {{"intent":"notes_qa","needs_tools":true,"plan":[{{"step":1,"goal":"Find the answer in uploaded notes","tool":"search_notes"}}],"reasoning":"Answer must come from the student's notes."}}
+
+Request: "Summarize the technical report" or "Give me a summary of Technical_Report.pdf"
+{{"intent":"summarize","needs_tools":true,"plan":[{{"step":1,"goal":"Summarize the uploaded document","tool":"summarize_text"}}],"reasoning":"Use summarize_text with the document name to summarize the full uploaded file."}}
+
+Request: "What is in my uploaded documents?" or "The report is in the knowledge base, tell me about it"
+{{"intent":"notes_qa","needs_tools":true,"plan":[{{"step":1,"goal":"Search the knowledge base for relevant content","tool":"search_notes"}}],"reasoning":"The student is referring to already-uploaded content; retrieve it from the knowledge base."}}
 """
 
 EXECUTOR_PROMPT = """You are the EXECUTOR of an academic assistant agent (ReAct style). Pick the NEXT action.
@@ -70,6 +77,7 @@ RULES
 - Never repeat an identical call. If a tool failed, fix the arguments or try another tool; give up gracefully after two failures.
 - Dates must be YYYY-MM-DD. Use today's date ({today}) to resolve words like "tomorrow" or "next Friday".
 - Only call tools that are needed for the request. Stop as soon as you can answer.
+- To summarize an uploaded document, use summarize_text with the "document" argument set to the file name (e.g. {{"tool": "summarize_text", "args": {{"document": "Technical_Report.pdf", "style": "bullets"}}}}).
 """
 
 SYNTH_PROMPT = """Write the final reply to the student using the observations from the tools.

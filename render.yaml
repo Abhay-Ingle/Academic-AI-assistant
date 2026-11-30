@@ -1,30 +1,52 @@
-# render.yaml – Declarative Render deployment configuration
-# Place this file at the root of your Git repository.
-
 services:
   - type: web
-    name: academic-agent
-    env: python
-    buildCommand: >-
-      pip install --upgrade pip &&
-      pip install -r academic_agent/requirements.txt
-    startCommand: >-
-      streamlit run academic_agent/app.py
-        --server.port $PORT
-        --server.enableCORS false
-        --server.headless true
+    name: academic-agent-web
+    runtime: node
+    plan: free
+    rootDir: academic_agent/web
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DATABASE
+        value: academic_ai
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_SERVICE_TOKEN
+        fromService:
+          name: academic-agent-ai
+          type: web
+          envVarKey: AI_SERVICE_TOKEN
+      - key: AI_SERVICE_HOSTPORT
+        fromService:
+          name: academic-agent-ai
+          type: web
+          property: hostport
+    autoDeploy: true
+
+  - type: web
+    name: academic-agent-ai
+    runtime: python
+    plan: free
+    rootDir: academic_agent
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn ai_service:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: AI_SERVICE_TOKEN
+        generateValue: true
       - key: LLM_PROVIDER
         value: groq
       - key: GROQ_API_KEY
         sync: false
-      - key: LLM_MODEL
-        value: openai/gpt-oss-20b
-      - key: MAX_STEPS
-        value: "5"
       - key: USE_DENSE
         value: "false"
+      - key: MAX_STEPS
+        value: "5"
       - key: LLM_MAX_RETRIES
         value: "2"
     autoDeploy: true
-    healthCheckPath: "/"
