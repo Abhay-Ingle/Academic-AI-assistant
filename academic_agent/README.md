@@ -2,6 +2,10 @@
 
 Scholar is a student workspace with account registration and login, a personal academic profile, a dashboard, and saved AI conversations. The web client is React, the application API and MongoDB models are Express/Mongoose, and the existing Python academic agent remains a separate, private AI service.
 
+## Live deployment
+
+Visit [Scholar](https://academic-ai-assistant-beta.vercel.app/).
+
 ## Requirements
 
 - Node.js 18.11 or newer
