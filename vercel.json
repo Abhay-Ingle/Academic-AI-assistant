@@ -5,7 +5,13 @@
       "framework": "vite",
       "installCommand": "npm ci",
       "buildCommand": "npm run build",
-      "outputDirectory": "client/dist"
+      "outputDirectory": "client/dist",
+      "rewrites": [
+        {
+          "source": "/((?!assets/|favicon.svg).*)",
+          "destination": "/index.html"
+        }
+      ]
     },
     "api": {
       "root": "academic_agent/web/server",
@@ -31,41 +37,6 @@
       "source": "/api/(.*)",
       "destination": {
         "service": "api"
-      }
-    },
-    {
-      "source": "/",
-      "destination": {
-        "service": "web",
-        "path": "/index.html"
-      }
-    },
-    {
-      "source": "/login",
-      "destination": {
-        "service": "web",
-        "path": "/index.html"
-      }
-    },
-    {
-      "source": "/register",
-      "destination": {
-        "service": "web",
-        "path": "/index.html"
-      }
-    },
-    {
-      "source": "/app",
-      "destination": {
-        "service": "web",
-        "path": "/index.html"
-      }
-    },
-    {
-      "source": "/app/(.*)",
-      "destination": {
-        "service": "web",
-        "path": "/index.html"
       }
     },
     {
